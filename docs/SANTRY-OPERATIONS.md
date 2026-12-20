@@ -79,3 +79,21 @@ uma sessão administrativa funcionando. Use `fail2ban-client -t` para validar
 a configuração instalada antes de recarregar e `fail2ban-client status sshd`
 para verificar o jail. Valide o acesso por chave em uma segunda sessão antes
 de alterar a política de login de root.
+
+## Telemetria operacional do painel
+
+O deploy instala `santry-ops.timer`. O coletor roda no VPS do Wazuh Manager e grava
+um resumo em `/run/santry-ops/status.json` com acesso de leitura para o grupo do
+painel. A coleta consulta o SQLite do SCA com `mode=ro` e executa
+`fail2ban-client status sshd` para ler os contadores do jail. O resumo contém
+contagens e identificadores de política, sem conteúdo de logs, segredos ou
+listas de IPs banidos. O Node continua sob o usuário dedicado sem sudo.
+
+Confira a coleta com `systemctl status santry-ops.timer` e, se necessário,
+`sudo journalctl -u santry-ops.service -n 40 --no-pager`. Resumos com mais de
+cinco minutos aparecem como indisponíveis no painel. O total do jail segue o
+contador do Fail2Ban, sem uma janela fixa de 24 horas.
+
+Serviços alvo e Mapa de exposição usam alertas observados pelo sensor, com porta
+e protocolo de destino. O mapa mostra observações, e a topologia mostra o fluxo
+documentado de coleta. A cobertura depende do espelhamento em uso.

@@ -29,11 +29,16 @@ export type IncidentRow = {
   reporters: { id: string; name: string; count: number; last: string }[];
 };
 
+export type ServiceRow = { protocol: string; port: string; application: string; count: number };
+export type DestinationRow = { ip: string; protocol: string; port: string; count: number };
+
 export type Overview = {
   total: number;
   levels: { level: number; count: number }[];
   agents: AgentRow[];
   incidents: IncidentRow[];
+  services: ServiceRow[];
+  destinations: DestinationRow[];
 };
 
 const INDEX = "wazuh-alerts-*";
@@ -160,6 +165,18 @@ export async function overview(): Promise<Overview> {
           last: { max: { field: "@timestamp" } },
         },
       },
+      suricata: {
+        filter: { exists: { field: "data.alert.signature" } },
+        aggs: {
+          services: {
+            multi_terms: { terms: [{ field: "data.proto" }, { field: "data.dest_port" }], size: 10 },
+            aggs: { applications: { terms: { field: "data.app_proto", size: 1, exclude: ["", "failed", "unknown"] } } },
+          },
+          destinations: {
+            multi_terms: { terms: [{ field: "data.dest_ip" }, { field: "data.proto" }, { field: "data.dest_port" }], size: 10 },
+          },
+        },
+      },
       high: {
         filter: { range: { "rule.level": { gte: 10 } } },
         aggs: {
@@ -192,6 +209,18 @@ export async function overview(): Promise<Overview> {
       ip: str(b.ip?.buckets?.[0]?.key, ""),
       count: num(b.doc_count),
       last: str(b.last?.value_as_string, ""),
+    })),
+    services: (aggs.suricata?.services?.buckets ?? []).map((b: Json): ServiceRow => ({
+      protocol: str(b.key[0]),
+      port: String(b.key[1]),
+      application: str(b.applications?.buckets?.[0]?.key, ""),
+      count: num(b.doc_count),
+    })),
+    destinations: (aggs.suricata?.destinations?.buckets ?? []).map((b: Json): DestinationRow => ({
+      ip: str(b.key[0]),
+      protocol: str(b.key[1]),
+      port: String(b.key[2]),
+      count: num(b.doc_count),
     })),
     incidents: (aggs.high?.rules?.buckets ?? []).map((b: Json): IncidentRow => ({
       rule: str(b.key[1]),
