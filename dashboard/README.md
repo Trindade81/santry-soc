@@ -1,12 +1,17 @@
-# Santry SOC — painel
+# Santry SOC
 
-O painel consulta o Wazuh para exibir alertas recentes (nível 3+), incidentes
-agrupados (nível 10+) e agentes que enviaram eventos nas últimas 24 horas.
-Compliance, Topologia e Playbooks ainda aguardam fontes de dados.
+Painel de operações baseado no **Bastion**, template criado por **Build Index**
+([buildindex.dev](https://buildindex.dev)). Consulte a [licença do template](LICENSE.md).
 
-## Teste e build
+Threats, Incidents e Assets consultam o Wazuh Indexer para os alertas, as regras
+de nível 10+ e os agentes das últimas 24 horas. O navegador atualiza os dados a
+cada 15 segundos. O servidor guarda respostas bem-sucedidas por 10 segundos.
 
-Com Node.js 22.18 ou mais novo e npm:
+Os módulos com indicação **Sem fonte conectada** exibem a fonte necessária.
+
+## Desenvolvimento
+
+Use Node.js 22.18 ou mais recente.
 
 ```bash
 npm ci
@@ -15,8 +20,6 @@ npm run build
 npm start
 ```
 
-O painel escuta em `127.0.0.1:3000`. Os testes simulam o indexer e cobrem
-sucesso, HTTP 401 e indisponibilidade. Para configurar o ambiente e consultar
-dados reais, siga o [runbook de operação](../docs/SANTRY-OPERATIONS.md).
-
-O painel usa o template Build Index sob a [licença fornecida](LICENSE.md).
+O painel escuta em `127.0.0.1:3000`. Configure `WAZUH_INDEXER_URL`,
+`WAZUH_INDEXER_USER`, `WAZUH_INDEXER_PASSWORD` e `WAZUH_INDEXER_CA` no ambiente
+do serviço. Consulte o [runbook de operação](../docs/SANTRY-OPERATIONS.md).

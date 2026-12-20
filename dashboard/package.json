@@ -2,7 +2,7 @@
   "name": "santry-soc-dashboard",
   "version": "1.0.0",
   "private": true,
-  "description": "Santry SOC — animated dashboard template by Build Index (buildindex.dev)",
+  "description": "Santry SOC — based on Bastion by Build Index",
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build --webpack",
@@ -11,7 +11,9 @@
     "test": "node --conditions=react-server lib/wazuh.test.mts"
   },
   "dependencies": {
-    "next": "^16.0.0",
+    "framer-motion": "^12.23.0",
+    "lucide-react": "^0.525.0",
+    "next": "^16.5.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "server-only": "0.0.1"

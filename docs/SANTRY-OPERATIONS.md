@@ -5,9 +5,8 @@
 1. Tire um snapshot do VPS no painel da Contabo e confirme que ele está
    disponível. Valide uma sessão SSH com o usuário administrativo por chave.
 2. Coloque o checkout em `/opt/santry`. Instale Node.js 22 (22.18 ou mais novo
-   para os testes) e npm no sistema. A unidade usa `/usr/bin/node`. Se o Node
-   estiver instalado em `/opt/santry/runtime/bin`, como no VPS Santry, use o
-   caminho desse executável na unidade. O script de deploy detecta esse runtime.
+   para os testes) e npm no sistema. O serviço e o script de deploy também
+   aceitam o runtime em `/opt/santry/runtime/bin`, como no VPS Santry.
 3. Prepare o usuário de serviço e uma cópia legível da CA pública. Substitua
    o caminho de origem pelo da instalação Wazuh em uso.
 
