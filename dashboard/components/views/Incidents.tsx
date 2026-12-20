@@ -8,6 +8,11 @@ import { SevChip, ViewHeader } from "../ui/Bits";
 import { Inactive } from "../ui/Inactive";
 import { Panel, PanelHead } from "../ui/Panel";
 
+const hourLabel = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "Europe/Dublin", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+  hourCycle: "h23", timeZoneName: "shortOffset",
+});
+
 export function Incidents({ incidents, sev, unavailable }: {
   incidents?: IncidentRow[]; sev: SevFilter; unavailable: boolean;
 }) {
@@ -17,6 +22,7 @@ export function Incidents({ incidents, sev, unavailable }: {
   );
   const keyOf = (item: IncidentRow) => JSON.stringify([item.ruleId, item.rule]);
   const active = rows?.find((item) => keyOf(item) === selected) ?? rows?.[0];
+  const peak = Math.max(1, ...(active?.timeline.map(({ count }) => count) ?? []));
 
   return (
     <div className="flex flex-col gap-3.5 lg:min-h-full">
@@ -43,8 +49,38 @@ export function Incidents({ incidents, sev, unavailable }: {
             <PanelHead eyebrow="Regra selecionada" title={active.rule} right={<SevChip sev={severity(active.level)} />} />
             <p className="mt-2 font-mono text-xs text-mute">Regra {active.ruleId} · {int(active.count)} ocorrências · última às {localTime(active.last)} (Dublin)</p>
           </Panel>}
-          <Inactive title="Linha do tempo" source="Cronologia por caso." className="min-h-40 lg:col-span-2" />
-          <Inactive title="Hosts afetados" source="Associação entre casos e hosts." />
+          <Panel delay={0.14} className="min-h-40 p-4 lg:col-span-2">
+            <PanelHead title="Linha do tempo" sub="Alertas por hora · Dublin · últimas 24 h" />
+            {active?.timeline.length ? (
+              <ol className="scroll-thin mt-3 max-h-56 space-y-2 overflow-auto text-xs">
+                {active.timeline.map(({ start, count }) => (
+                  <li key={start} className="flex items-center gap-2 sm:gap-3">
+                    <time dateTime={new Date(start).toISOString()} className="shrink-0 font-mono text-mute">{hourLabel.format(start)}</time>
+                    <span className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded bg-white/10" aria-hidden>
+                      <span className="absolute inset-y-0 left-0 rounded bg-secure" style={{ width: `${100 * count / peak}%` }} />
+                    </span>
+                    <span className="min-w-8 text-right font-mono text-ink">{int(count)}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="mt-4 text-xs text-mute">{active ? "Sem ocorrências na janela." : "Nenhuma regra disponível para seleção."}</p>}
+          </Panel>
+          <Panel delay={0.18} className="min-h-32 p-4">
+            <PanelHead title="Agentes que reportaram" sub="Até 20 agentes · últimas 24 h" />
+            {active?.reporters.length ? (
+              <ul className="scroll-thin mt-3 max-h-56 divide-y divide-white/[0.06] overflow-auto">
+                {active.reporters.map((agent) => (
+                  <li key={agent.id} className="flex items-start justify-between gap-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="break-words text-ink">{agent.name || `Agente ${agent.id}`}</p>
+                      <p className="mt-0.5 font-mono text-mute">ID {agent.id} · {localTime(agent.last)} (Dublin)</p>
+                    </div>
+                    <span className="shrink-0 font-mono text-ink">{int(agent.count)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-4 text-xs text-mute">{active ? "Sem agentes identificados para esta regra." : "Nenhuma regra disponível para seleção."}</p>}
+          </Panel>
           <Inactive title="Playbook" source="Catálogo de ações de resposta." />
         </div>
       </div>
