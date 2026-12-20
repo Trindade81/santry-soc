@@ -142,3 +142,41 @@ test("each visible severity filter passes its actual Wazuh levels", () => {
     [13, 15],
   ]);
 });
+
+test("keeps rules with the same description separate and maps their hourly and agent counts", async (t) => {
+  const hour = Date.parse("2026-12-20T08:00:00Z");
+  const latest = "2026-12-20T08:47:30.000Z";
+  const rule = (id: string, count: number) => ({
+    key: [id, "Alerta prioritário"],
+    doc_count: count,
+    level: { value: 12 },
+    last: { value_as_string: latest },
+    timeline: { buckets: [{ key: hour, doc_count: count }] },
+    reporters: { buckets: [{
+      key: id === "1001" ? "001" : "002",
+      doc_count: count,
+      name: { buckets: [{ key: "sensor" }] },
+      last: { value_as_string: latest },
+    }] },
+  });
+  mockIndexer(t, {
+    status: 200,
+    body: { aggregations: { high: { rules: { buckets: [rule("1001", 4), rule("1002", 2)] } } } },
+  }, (payload) => {
+    const { high } = JSON.parse(payload).aggs;
+    const { rules } = high.aggs;
+    assert.deepEqual(high.filter, { range: { "rule.level": { gte: 10 } } });
+    assert.deepEqual(rules.multi_terms.terms, [{ field: "rule.id" }, { field: "rule.description" }]);
+    assert.deepEqual(rules.aggs.timeline.date_histogram, { field: "@timestamp", fixed_interval: "1h", min_doc_count: 1 });
+    assert.equal(rules.aggs.reporters.terms.field, "agent.id");
+  });
+  await withIndexerEnv(async () => {
+    const { incidents } = await overview();
+    assert.deepEqual(incidents, [
+      { ruleId: "1001", rule: "Alerta prioritário", level: 12, count: 4, last: latest,
+        timeline: [{ start: hour, count: 4 }], reporters: [{ id: "001", name: "sensor", count: 4, last: latest }] },
+      { ruleId: "1002", rule: "Alerta prioritário", level: 12, count: 2, last: latest,
+        timeline: [{ start: hour, count: 2 }], reporters: [{ id: "002", name: "sensor", count: 2, last: latest }] },
+    ]);
+  });
+});

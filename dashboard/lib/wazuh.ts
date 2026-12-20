@@ -19,7 +19,15 @@ export type Alert = {
 };
 
 export type AgentRow = { name: string; ip: string; count: number; last: string };
-export type IncidentRow = { rule: string; ruleId: string; level: number; count: number; last: string };
+export type IncidentRow = {
+  rule: string;
+  ruleId: string;
+  level: number;
+  count: number;
+  last: string;
+  timeline: { start: number; count: number }[];
+  reporters: { id: string; name: string; count: number; last: string }[];
+};
 
 export type Overview = {
   total: number;
@@ -156,9 +164,16 @@ export async function overview(): Promise<Overview> {
         filter: { range: { "rule.level": { gte: 10 } } },
         aggs: {
           rules: {
-            terms: { field: "rule.description", size: 20 },
+            multi_terms: { terms: [{ field: "rule.id" }, { field: "rule.description" }], size: 20 },
             aggs: {
-              id: { terms: { field: "rule.id", size: 1 } },
+              timeline: { date_histogram: { field: "@timestamp", fixed_interval: "1h", min_doc_count: 1 } },
+              reporters: {
+                terms: { field: "agent.id", size: 20 },
+                aggs: {
+                  name: { terms: { field: "agent.name", size: 1 } },
+                  last: { max: { field: "@timestamp" } },
+                },
+              },
               level: { max: { field: "rule.level" } },
               last: { max: { field: "@timestamp" } },
             },
@@ -179,11 +194,18 @@ export async function overview(): Promise<Overview> {
       last: str(b.last?.value_as_string, ""),
     })),
     incidents: (aggs.high?.rules?.buckets ?? []).map((b: Json): IncidentRow => ({
-      rule: str(b.key),
-      ruleId: str(b.id?.buckets?.[0]?.key),
+      rule: str(b.key[1]),
+      ruleId: str(b.key[0]),
       level: num(b.level?.value),
       count: num(b.doc_count),
       last: str(b.last?.value_as_string, ""),
+      timeline: (b.timeline?.buckets ?? []).map((hour: Json) => ({ start: num(hour.key), count: num(hour.doc_count) })),
+      reporters: (b.reporters?.buckets ?? []).map((agent: Json) => ({
+        id: str(agent.key),
+        name: str(agent.name?.buckets?.[0]?.key, ""),
+        count: num(agent.doc_count),
+        last: str(agent.last?.value_as_string, ""),
+      })),
     })),
   };
 }
