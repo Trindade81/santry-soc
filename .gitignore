@@ -8,7 +8,7 @@ id_rsa*
 id_ed25519*
 wazuh-install-files.tar
 *wazuh-passwords*
-.env
+.env*
 secrets/
 credentials/
 

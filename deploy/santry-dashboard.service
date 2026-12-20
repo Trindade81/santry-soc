@@ -1,0 +1,22 @@
+[Unit]
+Description=Santry SOC dashboard
+After=network.target
+
+[Service]
+Type=exec
+User=santry-dashboard
+Group=santry-dashboard
+WorkingDirectory=/opt/santry/dashboard
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/santry/dashboard/.env.local
+ExecStart=/usr/bin/node /opt/santry/dashboard/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

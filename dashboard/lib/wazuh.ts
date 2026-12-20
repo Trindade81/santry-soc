@@ -1,0 +1,169 @@
+// Server-only access to the Wazuh indexer (OpenSearch API).
+// Credentials and the CA certificate come from environment variables and never reach the browser.
+import "server-only";
+import https from "node:https";
+import { readFileSync } from "node:fs";
+
+type Json = Record<string, any>;
+
+export type Alert = {
+  id: string;
+  time: string;
+  level: number;
+  rule: string;
+  ruleId: string;
+  agent: string;
+  agentIp: string;
+  srcIp: string;
+};
+
+export type AgentRow = { name: string; ip: string; count: number; last: string };
+export type IncidentRow = { rule: string; ruleId: string; level: number; count: number; last: string };
+
+export type Overview = {
+  total: number;
+  levels: { level: number; count: number }[];
+  agents: AgentRow[];
+  incidents: IncidentRow[];
+};
+
+const INDEX = "wazuh-alerts-*";
+
+function config() {
+  const url = new URL(process.env.WAZUH_INDEXER_URL ?? "https://localhost:9200");
+  if (url.protocol !== "https:" || url.username || url.password) {
+    throw new Error("Use uma URL HTTPS sem credenciais para o indexer.");
+  }
+  const user = process.env.WAZUH_INDEXER_USER;
+  const password = process.env.WAZUH_INDEXER_PASSWORD;
+  const caPath = process.env.WAZUH_INDEXER_CA;
+  if (!user || !password || !caPath) {
+    throw new Error("Defina WAZUH_INDEXER_USER, WAZUH_INDEXER_PASSWORD e WAZUH_INDEXER_CA no ambiente do servidor.");
+  }
+  return { url, user, password, ca: readFileSync(caPath) };
+}
+
+function search(body: Json): Promise<Json> {
+  const cfg = config();
+  const payload = JSON.stringify(body);
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        hostname: cfg.url.hostname,
+        port: cfg.url.port || 9200,
+        path: `/${INDEX}/_search`,
+        method: "POST",
+        ca: cfg.ca,
+        rejectUnauthorized: true,
+        headers: {
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(payload),
+          authorization: "Basic " + Buffer.from(`${cfg.user}:${cfg.password}`).toString("base64"),
+        },
+        timeout: 10_000,
+      },
+      (res) => {
+        let data = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => (data += chunk));
+        res.on("end", () => {
+          if ((res.statusCode ?? 500) >= 300) {
+            reject(new Error(`O indexer respondeu HTTP ${res.statusCode}.`));
+            return;
+          }
+          try {
+            resolve(JSON.parse(data));
+          } catch {
+            reject(new Error("Resposta inválida do indexer."));
+          }
+        });
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("O indexer não respondeu a tempo.")));
+    req.on("error", reject);
+    req.end(payload);
+  });
+}
+
+const str = (v: unknown, fallback = "—") => (typeof v === "string" && v.length ? v : fallback);
+const num = (v: unknown) => (typeof v === "number" ? v : 0);
+
+/** Most recent alerts from the last 24 hours at or above `minLevel`. */
+export async function recentAlerts(minLevel = 3, size = 50): Promise<Alert[]> {
+  const res = await search({
+    size,
+    sort: [{ "@timestamp": { order: "desc" } }],
+    query: {
+      bool: {
+        filter: [
+          { range: { "@timestamp": { gte: "now-24h" } } },
+          { range: { "rule.level": { gte: minLevel } } },
+        ],
+      },
+    },
+  });
+  return (res.hits?.hits ?? []).map((h: Json): Alert => {
+    const s = h._source ?? {};
+    return {
+      id: h._id,
+      time: str(s["@timestamp"], ""),
+      level: num(s.rule?.level),
+      rule: str(s.rule?.description),
+      ruleId: str(s.rule?.id),
+      agent: str(s.agent?.name),
+      agentIp: str(s.agent?.ip, ""),
+      srcIp: str(s.data?.srcip, ""),
+    };
+  });
+}
+
+/** Totals, level distribution, agents that reported, and high-level rules, for the last 24 hours. */
+export async function overview(): Promise<Overview> {
+  const res = await search({
+    size: 0,
+    track_total_hits: true,
+    query: { range: { "@timestamp": { gte: "now-24h" } } },
+    aggs: {
+      levels: { terms: { field: "rule.level", size: 20 } },
+      agents: {
+        terms: { field: "agent.name", size: 50 },
+        aggs: {
+          ip: { terms: { field: "agent.ip", size: 1 } },
+          last: { max: { field: "@timestamp" } },
+        },
+      },
+      high: {
+        filter: { range: { "rule.level": { gte: 10 } } },
+        aggs: {
+          rules: {
+            terms: { field: "rule.description", size: 20 },
+            aggs: {
+              id: { terms: { field: "rule.id", size: 1 } },
+              level: { max: { field: "rule.level" } },
+              last: { max: { field: "@timestamp" } },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const aggs = res.aggregations ?? {};
+  return {
+    total: num(res.hits?.total?.value),
+    levels: (aggs.levels?.buckets ?? []).map((b: Json) => ({ level: num(b.key), count: num(b.doc_count) })),
+    agents: (aggs.agents?.buckets ?? []).map((b: Json): AgentRow => ({
+      name: str(b.key),
+      ip: str(b.ip?.buckets?.[0]?.key, ""),
+      count: num(b.doc_count),
+      last: str(b.last?.value_as_string, ""),
+    })),
+    incidents: (aggs.high?.rules?.buckets ?? []).map((b: Json): IncidentRow => ({
+      rule: str(b.key),
+      ruleId: str(b.id?.buckets?.[0]?.key),
+      level: num(b.level?.value),
+      count: num(b.doc_count),
+      last: str(b.last?.value_as_string, ""),
+    })),
+  };
+}

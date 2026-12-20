@@ -68,10 +68,16 @@ lateral traffic. Full write-up in [`docs/INC-0001_Brute-Force-SSH.md`](docs/INC-
 
 ---
 
+## Santry dashboard
+
+The [v2 dashboard](dashboard/README.md) shows Wazuh alerts, incidents and active
+agents over the last 24 hours. See the [operations runbook](docs/SANTRY-OPERATIONS.md)
+and [project status](STATUS.md).
+
 ## Roadmap
 
-- **INC-0001b** — remediate the NIDS blind spot (extend the switch mirror to the
-  server segment) and re-validate the same attack against the network sensor.
+- [**INC-0001b**](docs/INC-0001b.md) — validate network sensor visibility after
+  extending the switch mirror to the server segment.
 - Harden targets — key-only SSH, Fail2Ban, active alerting on level ≥12.
 - Generate further incidents by technique, using *Python for Cybersecurity*
   (one MITRE technique → one documented INC).

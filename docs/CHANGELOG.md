@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Integrated the v2 Wazuh dashboard with loopback-only access and mocked indexer tests.
+- Added deployment assets, systemd service, Fail2Ban configuration, and operations and reader runbooks.
+- Documented the evidence and pending validation for INC-0001b.
+
 ## 2026-12-16 — v0.2: agents, sensor and SSH detection validated
 - Wazuh agent 4.14.11 enrolled on the Fedora workstation (agent 001) and on the Raspberry Pi sensor (agent 002), both reporting to the cloud manager over Tailscale
 - Suricata 7.0.10 running on the sensor (passive, capturing on eth0); its `eve.json` alerts reach the Wazuh manager through the agent
