@@ -87,7 +87,7 @@ test("rejects when the indexer is unavailable", async (t) => {
   });
 });
 
-test("excludes level-3 PAM sessions and STUN from the feed only", async (t) => {
+test("excludes level-3 routine authentication and STUN from the feed only", async (t) => {
   const signatures = [
     "ET INFO Session Traversal Utilities for NAT (STUN)",
     "ET INFO Session Traversal Utilities for NAT (STUN Binding Request)",
@@ -103,7 +103,7 @@ test("excludes level-3 PAM sessions and STUN from the feed only", async (t) => {
       bool: {
         filter: [{ term: { "rule.level": 3 } }],
         should: [
-          { terms: { "rule.id": ["5501", "5502"] } },
+          { terms: { "rule.id": ["5501", "5502", "5715"] } },
           { terms: { "data.alert.signature": signatures } },
           { terms: { "rule.description": signatures.flatMap((rule) => [rule, `Suricata: Alert - ${rule}`]) } },
         ],
