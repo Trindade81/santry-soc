@@ -4,8 +4,11 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/dashboard"
 
 if [[ $(id -u) -eq 0 ]]; then
-  runuser -u santry-dashboard -- npm ci --include=dev
-  runuser -u santry-dashboard -- npm run build
+  if [[ -x ../runtime/bin/node ]]; then
+    export PATH="$(realpath ../runtime/bin):$PATH"
+  fi
+  runuser -u santry-dashboard -- env "PATH=$PATH" "npm_config_cache=$PWD/.npm-cache" npm ci --include=dev
+  runuser -u santry-dashboard -- env "PATH=$PATH" "npm_config_cache=$PWD/.npm-cache" npm run build
   systemctl restart santry-dashboard.service
 else
   printf '%s\n' 'Execute sudo ./deploy.sh.' >&2

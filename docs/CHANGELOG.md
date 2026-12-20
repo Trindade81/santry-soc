@@ -5,6 +5,7 @@
 - Integrated the v2 Wazuh dashboard with loopback-only access and mocked indexer tests.
 - Added deployment assets, systemd service, Fail2Ban configuration, and operations and reader runbooks.
 - Documented the evidence and pending validation for INC-0001b.
+- Deployed the dashboard, verified its three live views over SSH, and enabled the Fail2Ban SSH jail.
 
 ## 2026-12-16 — v0.2: agents, sensor and SSH detection validated
 - Wazuh agent 4.14.11 enrolled on the Fedora workstation (agent 001) and on the Raspberry Pi sensor (agent 002), both reporting to the cloud manager over Tailscale
