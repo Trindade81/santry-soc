@@ -17,7 +17,19 @@ export const passes = (level: number, filter: SevFilter) => level >= minimum[fil
 export const severity = (level: number): Severity =>
   level >= 13 ? "critical" : level >= 10 ? "high" : level >= 7 ? "medium" : "low";
 
-export type LiveData = Overview & { alerts: Alert[]; refreshedAt: string };
+export type OpsData = {
+  refreshedAt: string;
+  blocks: { current: number; total: number } | null;
+  sca: {
+    unreadableAgents: number;
+    policies: {
+      agentId: string; policyId: string; policy: string; passed: number; failed: number;
+      notApplicable: number; scannedAt: string;
+    }[];
+  } | null;
+};
+
+export type LiveData = Overview & { alerts: Alert[]; refreshedAt: string; ops: OpsData | null };
 export const localTime = (time: string) => {
   const date = new Date(time);
   return Number.isNaN(date.valueOf()) ? "—" : date.toLocaleTimeString("pt-BR", {

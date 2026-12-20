@@ -5,7 +5,6 @@ import { localTime, passes, severity, type SevFilter } from "@/lib/data";
 import { int } from "@/lib/format";
 import type { IncidentRow } from "@/lib/wazuh";
 import { SevChip, ViewHeader } from "../ui/Bits";
-import { Inactive } from "../ui/Inactive";
 import { Panel, PanelHead } from "../ui/Panel";
 
 const hourLabel = new Intl.DateTimeFormat("pt-BR", {
@@ -81,7 +80,14 @@ export function Incidents({ incidents, sev, unavailable }: {
               </ul>
             ) : <p className="mt-4 text-xs text-mute">{active ? "Sem agentes identificados para esta regra." : "Nenhuma regra disponível para seleção."}</p>}
           </Panel>
-          <Inactive title="Playbook" source="Catálogo de ações de resposta." />
+          <Panel delay={0.2} className="min-h-32 p-4">
+            <PanelHead title="Playbook" sub={active ? `Triagem manual · regra ${active.ruleId}` : "Triagem manual de alertas"} />
+            <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs text-mute">
+              <li>Conferir a regra, a janela horária e o agente que reportou.</li>
+              <li>Correlacionar o alerta com os logs do host e do sensor para identificar o destino observado.</li>
+              <li>Registrar horários, evidências e a decisão de resposta no caso.</li>
+            </ol>
+          </Panel>
         </div>
       </div>
     </div>

@@ -30,7 +30,7 @@ export function TopBar({ view, onView, sev, onSev, counts, refreshedAt, live }: 
     Threats: { tone: "red", title: "Alertas nas últimas 24 horas", live: true },
     Incidents: { tone: "red", title: "Regras de nível 10+ nas últimas 24 horas" },
     Assets: { tone: "amber", title: "Agentes que reportaram nas últimas 24 horas" },
-    Compliance: { tone: "amber", title: "Sem fonte de conformidade" },
+    Compliance: { tone: "amber", title: "Políticas SCA com avaliação" },
   };
   return (
     <motion.header

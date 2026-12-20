@@ -54,7 +54,7 @@ export default function App() {
       <div className="relative min-h-dvh font-sans text-ink antialiased lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
         <Backdrop />
         <TopBar view={view} onView={setView} sev={sev} onSev={setSev}
-          counts={{ Threats: data?.total, Incidents: data?.incidents.length, Assets: data?.agents.length, Compliance: undefined }}
+          counts={{ Threats: data?.total, Incidents: data?.incidents.length, Assets: data?.agents.length, Compliance: data?.ops?.sca?.policies.length }}
           refreshedAt={data?.refreshedAt} live={!!data && !error && !paused} />
         <main ref={mainRef} className="scroll-thin relative z-10 flex-1 px-4 pb-8 pt-4 lg:min-h-0 lg:overflow-y-auto lg:px-5 lg:pb-4">
           {view !== "Compliance" && error && (
@@ -66,8 +66,8 @@ export default function App() {
             <motion.div key={view} className="lg:h-full" exit={{ opacity: 0, y: -8, transition: { duration: 0.18 } }}>
               {view === "Threats" && <Threats data={data} sev={sev} paused={paused} unavailable={error} onPause={() => setPaused(!paused)} />}
               {view === "Incidents" && <Incidents incidents={data?.incidents} sev={sev} unavailable={error} />}
-              {view === "Assets" && <Assets agents={data?.agents} unavailable={error} />}
-              {view === "Compliance" && <Compliance />}
+              {view === "Assets" && <Assets agents={data?.agents} destinations={data?.destinations} unavailable={error} />}
+              {view === "Compliance" && <Compliance sca={data?.ops?.sca} />}
             </motion.div>
           </AnimatePresence>
         </main>

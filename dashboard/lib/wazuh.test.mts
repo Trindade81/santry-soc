@@ -69,7 +69,7 @@ test("maps alerts and overview from a successful indexer response", async (t) =>
     assert.equal(alert.id, "a1");
     assert.equal(alert.rule, "Test alert");
     assert.equal(alert.level, 10);
-    assert.deepEqual(await overview(), { total: 1, levels: [{ level: 10, count: 1 }], agents: [], incidents: [] });
+    assert.deepEqual(await overview(), { total: 1, levels: [{ level: 10, count: 1 }], agents: [], incidents: [], services: [], destinations: [] });
   });
 });
 
@@ -178,5 +178,21 @@ test("keeps rules with the same description separate and maps their hourly and a
       { ruleId: "1002", rule: "Alerta prioritário", level: 12, count: 2, last: latest,
         timeline: [{ start: hour, count: 2 }], reporters: [{ id: "002", name: "sensor", count: 2, last: latest }] },
     ]);
+  });
+});
+
+test("maps Suricata destination and service aggregates without using the alert feed filter", async (t) => {
+  mockIndexer(t, { status: 200, body: { aggregations: { suricata: {
+    services: { buckets: [{ key: ["TCP", 443], doc_count: 21, applications: { buckets: [{ key: "tls" }] } }] },
+    destinations: { buckets: [{ key: ["192.0.2.10", "TCP", "443"], doc_count: 12 }] },
+  } } } }, (payload) => {
+    const query = JSON.parse(payload);
+    assert.deepEqual(query.aggs.suricata.filter, { exists: { field: "data.alert.signature" } });
+    assert.equal(query.query.bool?.must_not, undefined);
+  });
+  await withIndexerEnv(async () => {
+    const { services, destinations } = await overview();
+    assert.deepEqual(services, [{ protocol: "TCP", port: "443", application: "tls", count: 21 }]);
+    assert.deepEqual(destinations, [{ ip: "192.0.2.10", protocol: "TCP", port: "443", count: 12 }]);
   });
 });
