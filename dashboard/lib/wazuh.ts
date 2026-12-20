@@ -29,6 +29,7 @@ export type Overview = {
 };
 
 const INDEX = "wazuh-alerts-*";
+const PAM_SESSION_RULE_IDS = ["5501", "5502"];
 const SURICATA_STUN = ["STUN", "STUN Binding Request", "STUN Binding Response"].map(
   (label) => `ET INFO Session Traversal Utilities for NAT (${label})`,
 );
@@ -111,6 +112,7 @@ export async function recentAlerts(minLevel = 3, size = 50): Promise<Alert[]> {
           bool: {
             filter: [{ term: { "rule.level": 3 } }],
             should: [
+              { terms: { "rule.id": PAM_SESSION_RULE_IDS } },
               { terms: { "data.alert.signature": SURICATA_STUN } },
               { terms: { "rule.description": SURICATA_STUN.flatMap((rule) => [rule, `Suricata: Alert - ${rule}`]) } },
             ],
