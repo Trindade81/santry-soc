@@ -3,6 +3,7 @@
 import "server-only";
 import https from "node:https";
 import { readFileSync } from "node:fs";
+import { isIP } from "node:net";
 
 type Json = Record<string, any>;
 
@@ -28,6 +29,9 @@ export type Overview = {
 };
 
 const INDEX = "wazuh-alerts-*";
+const SURICATA_STUN = ["STUN", "STUN Binding Request", "STUN Binding Response"].map(
+  (label) => `ET INFO Session Traversal Utilities for NAT (${label})`,
+);
 
 function config() {
   const url = new URL(process.env.WAZUH_INDEXER_URL ?? "https://localhost:9200");
@@ -88,7 +92,11 @@ function search(body: Json): Promise<Json> {
 const str = (v: unknown, fallback = "—") => (typeof v === "string" && v.length ? v : fallback);
 const num = (v: unknown) => (typeof v === "number" ? v : 0);
 
-/** Most recent alerts from the last 24 hours at or above `minLevel`. */
+function alertOrigin(...fields: unknown[]): string {
+  return fields.map((field) => str(field, "").trim()).find((value) => isIP(value) !== 0) ?? "";
+}
+
+/** Most recent alerts for the Threats feed. Keep the overview query unfiltered. */
 export async function recentAlerts(minLevel = 3, size = 50): Promise<Alert[]> {
   const res = await search({
     size,
@@ -99,6 +107,16 @@ export async function recentAlerts(minLevel = 3, size = 50): Promise<Alert[]> {
           { range: { "@timestamp": { gte: "now-24h" } } },
           { range: { "rule.level": { gte: minLevel } } },
         ],
+        must_not: [{
+          bool: {
+            filter: [{ term: { "rule.level": 3 } }],
+            should: [
+              { terms: { "data.alert.signature": SURICATA_STUN } },
+              { terms: { "rule.description": SURICATA_STUN.flatMap((rule) => [rule, `Suricata: Alert - ${rule}`]) } },
+            ],
+            minimum_should_match: 1,
+          },
+        }],
       },
     },
   });
@@ -112,7 +130,7 @@ export async function recentAlerts(minLevel = 3, size = 50): Promise<Alert[]> {
       ruleId: str(s.rule?.id),
       agent: str(s.agent?.name),
       agentIp: str(s.agent?.ip, ""),
-      srcIp: str(s.data?.srcip, ""),
+      srcIp: alertOrigin(s.data?.src_ip, s.data?.srcip, s.agent?.ip),
     };
   });
 }

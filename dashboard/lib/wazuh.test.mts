@@ -4,9 +4,10 @@ import https from "node:https";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { test, type TestContext } from "node:test";
+import { passes, SEV_FILTERS } from "./data.ts";
 import { overview, recentAlerts } from "./wazuh.ts";
 
-function mockIndexer(t: TestContext, result: { status: number; body: object } | Error) {
+function mockIndexer(t: TestContext, result: { status: number; body: object } | Error, inspect?: (payload: string) => void) {
   t.mock.method(https, "request", (options: https.RequestOptions, respond: (response: unknown) => void) => {
     assert.equal(options.hostname, "indexer.example");
     assert.equal(options.path, "/wazuh-alerts-*/_search");
@@ -18,6 +19,7 @@ function mockIndexer(t: TestContext, result: { status: number; body: object } | 
     return Object.assign(request, {
       end(payload: string) {
         assert.match(payload, /now-24h/);
+        inspect?.(payload);
         queueMicrotask(() => {
           if (result instanceof Error) {
             request.emit("error", result);
@@ -83,4 +85,59 @@ test("rejects when the indexer is unavailable", async (t) => {
   await withIndexerEnv(async () => {
     await assert.rejects(overview(), { code: "ECONNREFUSED" });
   });
+});
+
+test("excludes only the level-3 STUN signature from feed searches", async (t) => {
+  const signatures = [
+    "ET INFO Session Traversal Utilities for NAT (STUN)",
+    "ET INFO Session Traversal Utilities for NAT (STUN Binding Request)",
+    "ET INFO Session Traversal Utilities for NAT (STUN Binding Response)",
+  ];
+  mockIndexer(t, { status: 200, body: {} }, (payload) => {
+    const query = JSON.parse(payload);
+    if (query.size === 0) {
+      assert.equal(query.query.bool?.must_not, undefined);
+      return;
+    }
+    assert.deepEqual(query.query.bool.must_not, [{
+      bool: {
+        filter: [{ term: { "rule.level": 3 } }],
+        should: [
+          { terms: { "data.alert.signature": signatures } },
+          { terms: { "rule.description": signatures.flatMap((rule) => [rule, `Suricata: Alert - ${rule}`]) } },
+        ],
+        minimum_should_match: 1,
+      },
+    }]);
+  });
+  await withIndexerEnv(async () => {
+    await recentAlerts();
+    await overview();
+  });
+});
+
+test("uses a valid packet source IP before the reporting agent IP", async (t) => {
+  const sources = [
+    { data: { src_ip: "192.0.2.1", srcip: "198.51.100.1" }, agent: { ip: "203.0.113.1" } },
+    { data: { src_ip: "", srcip: "2001:db8::2" }, agent: { ip: "203.0.113.2" } },
+    { data: { src_ip: "-" }, agent: { ip: "203.0.113.3" } },
+    { agent: { ip: "any" } },
+  ];
+  mockIndexer(t, {
+    status: 200,
+    body: { hits: { hits: sources.map((_source, _id) => ({ _source, _id })) } },
+  });
+  await withIndexerEnv(async () => {
+    assert.deepEqual((await recentAlerts()).map(({ srcIp }) => srcIp), ["192.0.2.1", "2001:db8::2", "203.0.113.3", ""]);
+  });
+});
+
+test("each visible severity filter passes its actual Wazuh levels", () => {
+  const levels = [3, 4, 6, 7, 9, 10, 12, 13, 15];
+  assert.deepEqual(SEV_FILTERS.map(({ id }) => levels.filter((level) => passes(level, id))), [
+    [3, 4, 6, 7, 9, 10, 12, 13, 15],
+    [7, 9, 10, 12, 13, 15],
+    [10, 12, 13, 15],
+    [13, 15],
+  ]);
 });

@@ -38,7 +38,7 @@ export function Threats({ data, sev, paused, unavailable, onPause }: {
           <div className="scroll-thin mt-3 max-h-80 overflow-auto">
             <table className="w-full min-w-[510px] text-left text-xs">
               <thead className="font-mono text-[10px] uppercase tracking-wider text-dim">
-                <tr><th className="py-2 pr-3">Hora</th><th className="pr-3">Origem</th><th className="pr-3">Regra</th><th className="pr-3">Agente</th><th>Nível</th></tr>
+                <tr><th className="py-2 pr-3">Hora</th><th className="pr-3">Origem</th><th className="pr-3">Regra</th><th className="pr-3">Agente</th><th className="min-w-[7rem] whitespace-nowrap pr-2">Nível</th></tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
                 {events?.map((e) => (
@@ -47,7 +47,7 @@ export function Threats({ data, sev, paused, unavailable, onPause }: {
                     <td className="pr-3 font-mono text-mute">{e.srcIp || "—"}</td>
                     <td className="min-w-36 break-words py-2 pr-3 text-ink">{e.rule}</td>
                     <td className="pr-3 text-mute">{e.agent}</td>
-                    <td><span className="inline-flex items-center gap-1.5"><SevChip compact sev={severity(e.level)} /><span className="font-mono text-mute">{e.level}</span></span></td>
+                    <td className="whitespace-nowrap pr-2"><span className="inline-flex items-center gap-1.5"><SevChip compact sev={severity(e.level)} /><span className="font-mono text-mute">{e.level}</span></span></td>
                   </tr>
                 ))}
               </tbody>
